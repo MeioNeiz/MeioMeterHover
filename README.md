@@ -3,7 +3,7 @@
 Using Blizzard's own damage meter? Rest the mouse on a row to see that player's spells, no
 clicking. Not a meter: it adds the hover to Blizzard's own.
 
-For WoW Forever.
+For WoW Forever. Does one job: shows a player's spells when you hover their row.
 
 ![The damage meter with the mouse on Brisa's row: before, nothing happens; with Meio Meter
 Hover, Brisa's spell breakdown shows beside the meter](docs/before-after.png)
@@ -22,7 +22,7 @@ DPS 918, Imp 8%](docs/fight-summary.png)
 
 Out of combat only: in combat the game hides the meter's numbers from addons.
 
-Settings: Esc > Options > AddOns > MeioMeterHover, or `/meterhover`.
+Settings: Esc > Options > AddOns > MeioMeterHover, or `/meterhover`. New extras start off.
 
 ## Coming soon
 
