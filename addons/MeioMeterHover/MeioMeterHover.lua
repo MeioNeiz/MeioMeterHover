@@ -415,8 +415,9 @@ local function ReportSource(t)
     end
 end
 
--- chat lines for the target's top n spells, or nil and "secret" / "gone"
-local function ReportLines(t, n)
+-- the target's header and top n spells as "name amount pct%" parts, or nil and
+-- "secret" / "gone"; duration too, for the copy's fight length
+local function ReportParts(t, n)
     local me, duration = ReportSource(t)
     if me == "secret" then return nil, "secret" end
     if not me then return nil, "gone" end
@@ -465,10 +466,20 @@ local function ReportLines(t, n)
         header = ("%s (%s %s)"):format(header, BreakUpLargeNumbers(math.floor(rate + 0.5)),
             perSecond)
     end
-    local lines, line = {}, header
+    local parts = {}
     for i = 1, math.min(n, #list) do
-        local part = ("%s %s %d%%"):format(list[i].name, Short(list[i].amount),
+        parts[i] = ("%s %s %d%%"):format(list[i].name, Short(list[i].amount),
             Pct(list[i].amount, sum))
+    end
+    return header, parts, duration
+end
+
+-- chat lines for the target's top n spells, or nil and "secret" / "gone"
+local function ReportLines(t, n)
+    local header, parts = ReportParts(t, n)
+    if not header then return nil, parts end
+    local lines, line = {}, header
+    for _, part in ipairs(parts) do
         if #line + 2 + #part > CHAT_MAX then
             lines[#lines + 1] = line
             line = part
@@ -529,6 +540,76 @@ local function Report(channel, n, whisperTo)
     end
 end
 
+-- Copy as text: the whole breakdown, one spell a line, for Discord or a guild post
+
+local COPY_SPELLS = 15
+local copyBox
+
+local function CopyBox()
+    if copyBox then return copyBox end
+    local b = CreateFrame("Frame", "MeioMeterHoverCopy", UIParent, "BackdropTemplate")
+    b:SetWidth(380)
+    b:SetPoint("CENTER", 0, 120)
+    b:SetFrameStrata("FULLSCREEN_DIALOG")
+    b:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32,
+        edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+    b:EnableMouse(true)
+    b.title = b:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    b.title:SetPoint("TOP", 0, -14)
+    b.title:SetText("Ctrl+C to copy, Esc to close")
+    b.edit = CreateFrame("EditBox", nil, b)
+    b.edit:SetMultiLine(true)
+    b.edit:SetFontObject(ChatFontNormal)
+    b.edit:SetPoint("TOPLEFT", 20, -36)
+    b.edit:SetPoint("BOTTOMRIGHT", -20, 16)
+    b.edit:SetAutoFocus(true)
+    b.edit:SetScript("OnEscapePressed", function() b:Hide() end)
+    -- the text stays what it was: typing would only lose it
+    b.edit:SetScript("OnTextChanged", function(self, user)
+        if user then self:SetText(b.text or ""); self:HighlightText() end
+    end)
+    b.close = CreateFrame("Button", nil, b, "UIPanelCloseButton")
+    b.close:SetPoint("TOPRIGHT", -2, -2)
+    tinsert(UISpecialFrames, "MeioMeterHoverCopy")
+    copyBox = b
+    return b
+end
+
+-- the copy's text, or nil and "secret" / "gone"
+local function CopyText(t)
+    local header, parts, duration = ReportParts(t, COPY_SPELLS)
+    if not header then return nil, parts end
+    if duration and duration > 0 then
+        header = ("%s in %s"):format(header, SecondsToClock(duration))
+    end
+    return header .. "\n" .. table.concat(parts, "\n"), #parts + 1
+end
+
+local function Copy()
+    local t = reportTarget
+    if not t then
+        Print("hover a player in the damage meter first, then " .. Cmd(SLASH .. " copy"))
+        return
+    end
+    local text, lines = CopyText(t)
+    if not text then
+        if lines == "secret" or InCombatLockdown() then
+            Print("copy after combat: the meter hides its numbers until then")
+        else
+            Print("that fight's numbers are gone: hover the player again")
+        end
+        return
+    end
+    local b = CopyBox()
+    b.text = text
+    b:SetHeight(56 + lines * 14)
+    b:Show()
+    b.edit:SetText(text)
+    b.edit:SetFocus()
+    b.edit:HighlightText()
+end
+
 local function ReportMenu()
     if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
     local group = GroupChannel()
@@ -550,6 +631,8 @@ local function ReportMenu()
             end)
         end
         root:CreateButton("Only me", function() Report("self") end)
+        root:CreateDivider()
+        root:CreateButton("Copy as text", Copy)
     end)
 end
 
@@ -560,7 +643,7 @@ local function ReportButtonTooltip(button)
     GameTooltip:SetText("Report to chat")
     GameTooltip:AddLine(("Click: %s's top %d spells to %s"):format(name, REPORT_SPELLS,
         group and CHANNEL_WORD[group] or "your chat only (not in a group)"), 1, 1, 1, true)
-    GameTooltip:AddLine("Right-click: say, guild or a whisper to your target",
+    GameTooltip:AddLine("Right-click: say, guild, a whisper to your target, or copy as text",
         1, 1, 1, true)
     GameTooltip:Show()
 end
@@ -1043,6 +1126,8 @@ local function Help()
     Line(Cmd(SLASH .. " report [n]") .. (" - post the last previewed player's top n"
         .. " spells (%d if left out) to group chat, or only to you when solo")
         :format(REPORT_SPELLS))
+    Line(Cmd(SLASH .. " copy") .. (" - the last previewed player's spells (up to %d) as text"
+        .. " to copy, for Discord or a guild post"):format(COPY_SPELLS))
     Line(Cmd(SLASH .. " delay <seconds>") .. (" - wait before the preview opens (now %.2f)")
         :format(OpenDelay()))
     Line(Cmd(SLASH .. " share on||off") .. " - share line under the preview: pet and DoTs,"
@@ -1150,6 +1235,8 @@ SlashCmdList[NAME:upper()] = function(msg)
         Print("fight summary " .. OnOff(rest == "on"))
     elseif word == "report" and (rest == "" or tonumber(rest)) then
         Report("auto", tonumber(rest))
+    elseif word == "copy" and rest == "" then
+        Copy()
     elseif word == "delay" and tonumber(rest) then
         local d = math.min(math.max(tonumber(rest), 0), MAX_DELAY)
         d = math.floor(d * 20 + 0.5) / 20

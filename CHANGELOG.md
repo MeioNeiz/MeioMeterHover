@@ -1,5 +1,9 @@
 # MeioMeterHover
 
+## 1.3.0
+
+- Use Copy as text in the report menu to copy the breakdown one spell per line.
+
 ## 1.2.4
 
 - Fixed: in taller meter styles the preview scrolled its last spell out of sight. It now

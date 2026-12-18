@@ -15,6 +15,7 @@ Hover, Brisa's spell breakdown shows beside the meter](docs/before-after.png)
 - Hover a fight in the session menu for its length and your DPS
 - The chat bubble on the preview posts that player's top spells to party or raid;
   right-click it for say, guild or a whisper
+- Choose Copy as text in the report menu to copy the breakdown one spell per line
 - Clicking a row still opens Blizzard's breakdown
 
 ![The meter's session menu with the mouse on the Hogger fight: beside it, Duration 01:12,
