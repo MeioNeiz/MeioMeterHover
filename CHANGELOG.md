@@ -1,5 +1,10 @@
 # MeioMeterHover
 
+## 1.3.1
+
+- Copy as text lists the top 15 spells: when there are more, the copy now ends with
+  "Showing 15 of 20 spells", so nobody takes it for the whole list
+
 ## 1.3.0
 
 - Use Copy as text in the report menu to copy the breakdown one spell per line.

@@ -471,7 +471,7 @@ local function ReportParts(t, n)
         parts[i] = ("%s %s %d%%"):format(list[i].name, Short(list[i].amount),
             Pct(list[i].amount, sum))
     end
-    return header, parts, duration
+    return header, parts, duration, #list
 end
 
 -- chat lines for the target's top n spells, or nil and "secret" / "gone"
@@ -578,10 +578,13 @@ end
 
 -- the copy's text, or nil and "secret" / "gone"
 local function CopyText(t)
-    local header, parts, duration = ReportParts(t, COPY_SPELLS)
+    local header, parts, duration, count = ReportParts(t, COPY_SPELLS)
     if not header then return nil, parts end
     if duration and duration > 0 then
         header = ("%s in %s"):format(header, SecondsToClock(duration))
+    end
+    if count > #parts then
+        parts[#parts + 1] = ("Showing %d of %d spells"):format(#parts, count)
     end
     return header .. "\n" .. table.concat(parts, "\n"), #parts + 1
 end
